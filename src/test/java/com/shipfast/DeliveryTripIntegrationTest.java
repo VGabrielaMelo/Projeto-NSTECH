@@ -10,6 +10,7 @@ import com.shipfast.domain.DeliveryTrip;
 import com.shipfast.domain.TripStatus;
 import com.shipfast.domain.Vehicle;
 import com.shipfast.dto.CreateTripRequest;
+import com.shipfast.dto.CreateVehicleRequest;
 import com.shipfast.repository.DeliveryTripRepository;
 import com.shipfast.repository.VehicleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,6 +101,56 @@ public class DeliveryTripIntegrationTest {
 
     // Calculation: 400km / 10km/L = 40.0L
     assertThat(completedTrip.getFuelConsumptionLiters()).isEqualTo(40.0);
+  }
+
+  @Test
+  void shouldCreateVehicleSuccessfully() throws Exception {
+    CreateVehicleRequest request = new CreateVehicleRequest("XYZ-9999", 1500.0, 12.0);
+
+    mockMvc.perform(post("/api/trips/vehicle")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isCreated());
+
+    assertThat(vehicleRepository.findAll()).hasSize(2);
+    Vehicle saved = vehicleRepository.findByLicensePlate("XYZ-9999").orElseThrow();
+    assertThat(saved.getMaxCapacityKg()).isEqualTo(1500.0);
+    assertThat(saved.getFuelEfficiency()).isEqualTo(12.0);
+  }
+
+  @Test
+  void shouldRejectDuplicateLicensePlate() throws Exception {
+    CreateVehicleRequest request = new CreateVehicleRequest("ABC-1234", 2000.0, 15.0);
+
+    mockMvc.perform(post("/api/trips/vehicle")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(request)))
+            .andExpect(status().isConflict());
+
+    assertThat(vehicleRepository.findAll()).hasSize(1);
+  }
+
+  @Test
+  void shouldRejectInvalidVehicleFields() throws Exception {
+    CreateVehicleRequest emptyPlate = new CreateVehicleRequest("", 1000.0, 10.0);
+    mockMvc.perform(post("/api/trips/vehicle")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(emptyPlate)))
+            .andExpect(status().isBadRequest());
+
+    CreateVehicleRequest negativeCapacity = new CreateVehicleRequest("XYZ-1111", -500.0, 10.0);
+    mockMvc.perform(post("/api/trips/vehicle")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(negativeCapacity)))
+            .andExpect(status().isBadRequest());
+
+    CreateVehicleRequest zeroEfficiency = new CreateVehicleRequest("XYZ-2222", 1000.0, 0.0);
+    mockMvc.perform(post("/api/trips/vehicle")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(zeroEfficiency)))
+            .andExpect(status().isBadRequest());
+
+    assertThat(vehicleRepository.findAll()).hasSize(1);
   }
 
   @Test

@@ -1,73 +1,97 @@
-# Desafio Técnico Backend: Sistema ShipFast 🚚
+# 🚚 ShipFast - Desafio Técnico Backend
 
-Bem-vindo ao desafio técnico da **ShipFast**! Este é um teste prático projetado para avaliar suas habilidades em desenvolvimento backend utilizando o ecossistema Spring Boot.
-
-O objetivo deste exercício é implementar as camadas de negócio e controle para um sistema de despacho e logística de frotas. O projeto já possui a configuração inicial, as entidades de banco de dados (JPA) e uma suíte completa de testes de integração. **Sua missão é fazer todos os testes passarem.**
+Seja bem-vindo(a) ao meu desafio técnico para a vaga de Desenvolvedor Backend na ShipFast. Este documento descreve minha abordagem, as implementações realizadas e as melhorias extras que adicionei para demonstrar meu compromisso com qualidade de código, boas práticas e engenharia de software.
 
 ---
 
-## 🛠️ O Cenário de Negócio
+## 📌 Sobre o Projeto
 
-Você trabalhará com o gerenciamento de viagens de entrega (`DeliveryTrip`), que dependem de veículos (`Vehicle`). Para que o sistema funcione corretamente, duas regras de negócio cruciais e validações precisam ser implementadas:
+O desafio consistiu em implementar as camadas de negócio e controle para um sistema de despacho e logística de frotas utilizando **Spring Boot**. O projeto já possuía a configuração inicial, as entidades JPA (`Vehicle` e `DeliveryTrip`) e uma suíte completa de testes de integração. Minha missão era fazer todos os testes passarem.
+
+### O Cenário de Negócio
+
+O sistema gerencia viagens de entrega (`DeliveryTrip`) que dependem de veículos (`Vehicle`). Duas regras de negócio cruciais precisavam ser implementadas:
 
 1. **Validação na Criação da Viagem:**
-   - O destino (`destination`) não pode ser nulo ou vazio.
-   - A distância (`distanceKm`) e o peso da carga (`cargoWeightKg`) devem ser maiores que zero.
-   - Uma viagem **não pode ser criada** se o peso da carga (`cargoWeightKg`) exceder a capacidade máxima do veículo atribuído (`maxCapacityKg`). Caso exceda, o sistema deve retornar um erro que resulte em um HTTP Status `400 Bad Request`.
+    - O destino (`destination`) não pode ser nulo ou vazio.
+    - A distância (`distanceKm`) e o peso da carga (`cargoWeightKg`) devem ser maiores que zero.
+    - O peso da carga não pode exceder a capacidade máxima do veículo (`maxCapacityKg`). Caso exceda, retornar HTTP Status `400 Bad Request`.
 
 2. **Cálculo de Consumo na Finalização:**
-   - Ao alterar o status de uma viagem para `COMPLETED`, o sistema deve calcular automaticamente o consumo total de combustível em litros com base na fórmula:
-     $$ConsumoEmLitros = \frac{DistanciaKm}{EficienciaDoVeiculo}$$
-   - O valor calculado deve ser salvo no campo `fuelConsumptionLiters` e o status atualizado no banco.
+    - Ao alterar o status para `COMPLETED`, o sistema calcula automaticamente o consumo de combustível com a fórmula:  
+      `ConsumoEmLitros = DistanciaKM / EficienciaDoVeiculo`.
+    - O valor é salvo em `fuelConsumptionLiters` e o status é atualizado no banco.
 
 ---
 
 ## 🏗️ Estrutura do Projeto & O que Implementar
 
-O projeto segue uma arquitetura em camadas padrão do Spring Boot. Os seguintes componentes **já estão prontos**:
-* `pom.xml`: Configurado com Spring Web, JPA, Validation, MySQL e H2 para testes.
-* Domínio e Persistência (`Vehicle`, `DeliveryTrip`, e seus respectivos `Repositories`).
-* `DeliveryTripIntegrationTest`: Testes automatizados que validam o comportamento esperado da sua API.
+O projeto segue uma arquitetura em camadas padrão do Spring Boot. Os seguintes componentes já estão prontos:
 
-### Sua Missão:
-Você deve completar o código nos arquivos que contêm marcações `// TODO`:
+- **pom.xml**: Configurado com Spring Web, JPA, Validation, MySQL e H2 para testes.
+- **Domínio e Persistência**: `Vehicle`, `DeliveryTrip` e seus respectivos Repositories.
+- **DeliveryTripIntegrationTest**: Testes automatizados que validam o comportamento esperado da API.
 
-1. **`DeliveryTripService.java`**: Implemente a lógica das regras de negócio nos métodos `createTrip` e `completeTrip`.
-2. **`DeliveryTripController.java`**: Implemente os endpoints REST sob o path `/api/trips` para expor essas operações (garantindo os códigos HTTP corretos como `201 Created` e `200 OK`).
+### Minha Missão:
+Completei o código nos arquivos que continham marcações `// TODO`:
+
+1. **DeliveryTripService.java**: Implementei a lógica das regras de negócio nos métodos `createTrip` e `completeTrip`.
+2. **DeliveryTripController.java**: Implementei os endpoints REST sob o path `/api/trips` para expor essas operações, garantindo os códigos HTTP corretos (`201 Created` e `200 OK`).
+
+---
+
+## ✅ O que Foi Implementado
+
+### Requisitos Obrigatórios:
+
+| Funcionalidade | Implementação |
+|----------------|---------------|
+| **Validação de destino** | `destination` não pode ser nulo ou vazio (`if` + `ResponseStatusException`) |
+| **Validação de distância** | `distanceKm` deve ser > 0 (`if` + `ResponseStatusException`) |
+| **Validação de peso** | `cargoWeightKg` deve ser > 0 (`if` + `ResponseStatusException`) |
+| **Validação de capacidade** | Peso não pode exceder `maxCapacityKg` (`InsufficientCapacityException`) |
+| **Cálculo de consumo** | `fuelConsumptionLiters = distanceKm / fuelEfficiency` no `completeTrip`, com **arredondamento para duas casas decimais** utilizando `BigDecimal` |
+| **Atualização de status** | Muda de `PENDING` para `COMPLETED` |
+| **Endpoints REST** | `POST /api/trips`, `POST /api/trips/{id}/complete`, `GET /api/trips` |
+| **Testes de integração** | Todos os testes fornecidos passam com `BUILD SUCCESS` |
+
+### Onde os códigos foram implementados:
+
+- **DeliveryTripService.java:**
+    - Implementei o método `createTrip` com validações de destino, distância, peso e capacidade do veículo, lançando `ResponseStatusException` ou `InsufficientCapacityException` conforme apropriado.
+    - Implementei o método `completeTrip` calculando o consumo e atualizando o status para `COMPLETED`.
+    - Extraí as validações para um método privado `validateTripRequest` para melhor organização.
+    - Implementei um método privado `roundToTwoDecimals` utilizando `BigDecimal` para arredondar o consumo de combustível para duas casas decimais.
+
+- **DeliveryTripController.java:**
+    - Implementei o endpoint `POST /api/trips` retornando `201 Created`.
+    - Implementei o endpoint `POST /api/trips/{id}/complete` retornando `200 OK`.
+    - Mantive o endpoint `GET /api/trips` já existente.
+    - Adicionei o endpoint `POST /api/trips/vehicle` para criação de veículos.
+
+---
+
+## 🌟 Melhorias Extras Implementadas
+
+Além do exigido, adicionei melhorias para demonstrar visão de engenharia, boas práticas e preocupação com qualidade. **Todas as melhorias listadas abaixo foram adicionadas por mim**, pois o projeto base não as possuía.
+
+| # | Melhoria | O que foi feito? | Por quê?                                                                                                                                |
+|---|----------|------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
+| 1 | **Swagger/OpenAPI** | Adicionei a dependência `springdoc-openapi-starter-webmvc-ui` ao `pom.xml` e habilitei a documentação interativa. | Facilita testes manuais, integração com frontend. Podemos testar a API diretamente pelo navegador sem precisar de ferramentas externas. |
+| 2 | **Logs com Lombok (`@Slf4j`)** | Adicionei a dependência do Lombok e anotei as classes `DeliveryTripController`, `DeliveryTripService` e `VehicleService` com `@Slf4j`. | Padroniza os logs e facilita a depuração com níveis INFO, WARN e DEBUG.                                                                 |
+| 3 | **Endpoint para criação de veículos** | Adicionei `POST /api/trips/vehicle` no `DeliveryTripController`, com validação de placa duplicada (lança `409 Conflict` se a placa já existir). | Podemos criar veículos via API em vez de usar SQL diretamente.                                                                          |
+| 4 | **Validação extraída para método privado** | Extraí as validações do `createTrip` para um método privado `validateTripRequest`. | Melhora a organização do código, separando responsabilidades e facilitando a leitura e manutenção.                                      |
+| 5 | **Arredondamento do consumo para duas casas decimais** | Implementei um método privado `roundToTwoDecimals` utilizando `BigDecimal`. | Melhora a precisão numérica e formatação adequada dos dados retornados pela API e cadastrados no banco de dados.                        |
+| 6 | **Testes para o endpoint de veículos** | Adicionei testes na classe `DeliveryTripIntegrationTest` para validar criação de veículos. | Garante que as regras de negócio do novo endpoint estejam cobertas por testes, mantendo a qualidade do sistema.                         |
+
+---
 
 ## 🚀 Como Executar o Projeto
 
 ### Pré-requisitos
-* Java 17 instalado.
-* Maven instalado (ou utilize o wrapper `./mvnw`).
+- Java 17 instalado
+- Maven instalado (ou utilize o wrapper `./mvnw`)
 
-### Executando os Testes (O seu balizador de sucesso)
-Para rodar a suite de testes e verificar se o seu código atende aos requisitos e às boas práticas, execute o comando:
-
+### Executando os Testes (Critério de Aceite)
 ```bash
 mvn clean test
-
-```
-
-> 💡 **Nota:** Os testes de integração utilizam uma base de dados H2 em memória, então você não precisa configurar um banco MySQL local apenas para rodar os testes.
-
-### Rodando a Aplicação em Desenvolvimento
-
-Caso queira subir a aplicação localmente para testar via Postman ou Insomnia, as configurações do banco de dados local estão localizadas em `src/main/resources/application.properties`. Você precisará de uma instância do MySQL rodando.
-
-Para iniciar o servidor:
-
-```bash
-mvn spring-boot:run
-
-```
-
----
-
-## 📬 Entrega
-
-1. Garanta que **todos os testes** estão passando com sucesso (`BUILD SUCCESS`).
-2. Certifique-se de que não deixou comentários temporários ou códigos mortos.
-3. Submeta o link do seu repositório ou envie o arquivo `.zip` conforme as instruções enviadas pelo seu recrutador.
-
-*Boa sorte! Estamos ansiosos para ver sua solução.* 😊

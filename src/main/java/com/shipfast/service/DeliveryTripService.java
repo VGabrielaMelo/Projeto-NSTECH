@@ -34,16 +34,7 @@ public class DeliveryTripService {
         log.info("Creating trip for vehicle {} to {}", request.vehicleId(), request.destination());
         validateTripRequest(request);
 
-        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
-                .orElseThrow(() -> {
-                    log.warn("Vehicle not found: {}", request.vehicleId());
-                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found");
-                });
-
-        if (request.cargoWeightKg() > vehicle.getMaxCapacityKg()) {
-            log.warn("Capacity exceeded for vehicle {}: {} > {}", request.vehicleId(), request.cargoWeightKg(), vehicle.getMaxCapacityKg());
-            throw new InsufficientCapacityException("Cargo weight exceeds vehicle max capacity");
-        }
+        Vehicle vehicle = findAndValidateVehicle(request);
 
         DeliveryTrip trip = new DeliveryTrip();
         trip.setVehicle(vehicle);
@@ -55,6 +46,35 @@ public class DeliveryTripService {
         DeliveryTrip saved = tripRepository.save(trip);
         log.info("Trip created with id {}", saved.getId());
         return saved;
+    }
+
+    private void validateTripRequest(CreateTripRequest request) {
+        if (request.destination() == null || request.destination().isBlank()) {
+            log.warn("Destination is null or empty");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Destination cannot be null or empty");
+        }
+        if (request.distanceKm() <= 0) {
+            log.warn("Distance is not positive: {}", request.distanceKm());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Distance must be greater than zero");
+        }
+        if (request.cargoWeightKg() <= 0) {
+            log.warn("Cargo weight is not positive: {}", request.cargoWeightKg());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cargo weight must be greater than zero");
+        }
+    }
+
+    private Vehicle findAndValidateVehicle(CreateTripRequest request) {
+        Vehicle vehicle = vehicleRepository.findById(request.vehicleId())
+                .orElseThrow(() -> {
+                    log.warn("Vehicle not found: {}", request.vehicleId());
+                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found");
+                });
+
+        if (request.cargoWeightKg() > vehicle.getMaxCapacityKg()) {
+            log.warn("Capacity exceeded for vehicle {}: {} > {}", request.vehicleId(), request.cargoWeightKg(), vehicle.getMaxCapacityKg());
+            throw new InsufficientCapacityException("Cargo weight exceeds vehicle max capacity");
+        }
+        return vehicle;
     }
 
     @Transactional
@@ -77,29 +97,14 @@ public class DeliveryTripService {
         return updated;
     }
 
-    public List<DeliveryTrip> getAllTrips() {
-        log.debug("Fetching all trips");
-        return tripRepository.findAll();
-    }
-
-    private void validateTripRequest(CreateTripRequest request) {
-        if (request.destination() == null || request.destination().isBlank()) {
-            log.warn("Destination is null or empty");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Destination cannot be null or empty");
-        }
-        if (request.distanceKm() <= 0) {
-            log.warn("Distance is not positive: {}", request.distanceKm());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Distance must be greater than zero");
-        }
-        if (request.cargoWeightKg() <= 0) {
-            log.warn("Cargo weight is not positive: {}", request.cargoWeightKg());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cargo weight must be greater than zero");
-        }
-    }
-
     private double roundToTwoDecimals(double value) {
         BigDecimal bd = BigDecimal.valueOf(value);
         bd = bd.setScale(2, RoundingMode.HALF_UP);
         return bd.doubleValue();
+    }
+
+    public List<DeliveryTrip> getAllTrips() {
+        log.debug("Fetching all trips");
+        return tripRepository.findAll();
     }
 }
